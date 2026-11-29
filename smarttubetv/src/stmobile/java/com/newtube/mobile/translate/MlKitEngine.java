@@ -170,7 +170,7 @@ public final class MlKitEngine implements TranslationEngine {
         }
 
         try {
-            Set<String> codes = TranslateLanguage.getAllLanguages();
+            java.util.List<String> codes = TranslateLanguage.getAllLanguages();
             if (codes.contains(lang)) {
                 return lang;
             }
