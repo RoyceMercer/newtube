@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.settings;
 
+import com.newtube.mobile.prefs.CnPrefs;
 import com.newtube.mobile.translate.SubtitleTranslate;
 
 import android.content.Context;
@@ -72,6 +73,11 @@ final class PlayerPages {
                 .option(context.getString(R.string.mobile_settings_video_ends_pause), PlayerConstants.PLAYBACK_MODE_PAUSE)
                 .option(context.getString(R.string.mobile_settings_video_ends_close), PlayerConstants.PLAYBACK_MODE_CLOSE)
                 .bind(playerData::getPlaybackMode, playerData::setPlaybackMode));
+
+        // NEWTUBE(cn): the two switches this fork adds to the player page.
+        rows.add(SettingsRow.toggle("离开应用时停止播放",
+                "切到其他应用或回桌面时暂停；关闭则继续后台播放",
+                () -> CnPrefs.exitStopPlayback(context), on -> CnPrefs.setExitStopPlayback(context, on)));
 
         boolean pip = Helpers.isPictureInPictureSupported(context);
         SettingsRow.Choice<Integer> background = SettingsRow.choice(context.getString(R.string.mobile_settings_background));
@@ -434,6 +440,9 @@ final class PlayerPages {
         rows.add(SettingsRow.toggle("翻译字幕为简体中文",
                 "自动把外语字幕翻成简体中文，译文缓存在本机，重看不再消耗算力",
                 translate::isEnabled, translate::setEnabled));
+        rows.add(SettingsRow.toggle("精简字幕语言列表",
+                "只显示英、日、韩、法、德、西、意、葡、俄和中文轨，隐藏其余机器翻译轨",
+                () -> CnPrefs.captionLangFilter(context), on -> CnPrefs.setCaptionLangFilter(context, on)));
         rows.add(SettingsRow.toggle("中英双语字幕",
                 "译文上方显示原文，适合对照学习",
                 translate::isBilingual, translate::setBilingual));

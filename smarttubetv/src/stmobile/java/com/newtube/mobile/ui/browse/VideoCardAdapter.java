@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.browse;
 
+import com.newtube.mobile.translate.SubtitleTranslate;
 import android.annotation.SuppressLint;
 
 import android.content.Context;
@@ -275,6 +276,24 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             }
 
             mTitle.setText(video.getTitle());
+
+            // NEWTUBE(cn): long-press the title for a Chinese rendering of it. Uses the same
+            // on-device engine as the subtitles, so no network and no API key is involved.
+            mTitle.setOnLongClickListener(v -> {
+                if (mVideo == null || mVideo.getTitle() == null) {
+                    return false;
+                }
+                final String title = mVideo.getTitle().toString();
+                SubtitleTranslate.instance(v.getContext()).translateOne("en", title, translated -> {
+                    if (translated != null && translated.length() > 0) {
+                        com.google.android.material.snackbar.Snackbar
+                                .make(itemView, translated,
+                                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                                .show();
+                    }
+                });
+                return true;
+            });
 
             // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
             // service didn't build the info line (e.g. some playlist rows).

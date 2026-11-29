@@ -327,6 +327,62 @@ public final class SubtitleTranslate {
         }
     }
 
+    // ------------------------------------------------------- one-off strings ----
+
+    /**
+     * Translates a single string (video title, comment) outside the cue pipeline.
+     * The callback runs on the main thread and receives {@code null} on failure.
+     */
+    public void translateOne(final String lang, final String text,
+                             final java.util.function.Consumer<String> callback) {
+        if (text == null || text.isEmpty() || looksChinese(text) || callback == null) {
+            return;
+        }
+
+        String cached = mCache.get(text);
+        if (cached != null) {
+            callback.accept(cached);
+            return;
+        }
+
+        final String source = TextUtils.isEmpty(lang) ? "en" : lang;
+        try {
+            engine().translate(source, text, new TranslationEngine.Callback() {
+                @Override
+                public void onSuccess(String translated) {
+                    if (translated != null && !translated.isEmpty()) {
+                        mCache.put(text, translated);
+                        appendDisk(text, translated);
+                    }
+                    callback.accept(translated);
+                }
+
+                @Override
+                public void onFailure(Throwable error) {
+                    Log.w(TAG, "translateOne failed", error);
+                    callback.accept(null);
+                }
+            });
+        } catch (Throwable e) {
+            Log.w(TAG, "translateOne threw", e);
+            callback.accept(null);
+        }
+    }
+
+    /** Cheap script test: CJK unified ideographs and the common CJK punctuation block. */
+    public static boolean looksChinese(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------- disk ----
 
     private SharedPreferences prefs() {

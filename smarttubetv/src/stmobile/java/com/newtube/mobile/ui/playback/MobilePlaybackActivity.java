@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.prefs.CnPrefs;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -1636,6 +1637,15 @@ public class MobilePlaybackActivity extends MobileActivity
         // uninhibited means a real background (home without PiP, screen off, another screen on top).
         // Re-enabled at the top of onResume, before the texture reattach.
         if (mPlayer != null && !mIsInPip && !mSuppressAutoPip && !isFinishing()) {
+            // NEWTUBE(cn): "leaving the app stops playback" (setting, default on). Pausing here
+            // also means the audio-only background mode starts from a stopped state.
+            if (CnPrefs.exitStopPlayback(this) && mExoPlayerController != null
+                    && mExoPlayerController.getPlayWhenReady()) {
+                mExoPlayerController.setPlayWhenReady(false);
+                if (mPresenter != null) {
+                    mPresenter.onPauseClicked();
+                }
+            }
             setBackgroundAudioMode(true);
         }
 
@@ -7536,6 +7546,13 @@ public class MobilePlaybackActivity extends MobileActivity
         if (formats != null) {
             for (FormatItem item : formats) {
                 if (!isCaptionTrack(item)) {
+                    continue;
+                }
+                // NEWTUBE(cn): keep the list short - the long tail of machine-translated
+                // tracks is noise. The current pick and auto-generated ones always stay.
+                if (CnPrefs.captionLangFilter(this) && !item.isSelected()
+                        && !SubtitleTrack.isAuto(item.getLanguage())
+                        && !CnPrefs.isKeptLanguage(item.getLanguage())) {
                     continue;
                 }
                 if (SubtitleTrack.isAuto(item.getLanguage())) {

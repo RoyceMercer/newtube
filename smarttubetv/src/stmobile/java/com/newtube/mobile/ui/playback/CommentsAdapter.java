@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.translate.SubtitleTranslate;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.Keyframe;
@@ -616,6 +617,30 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 entry.mText = buildText(item, mListener, mLinkColor);
             }
             mMessage.setText(entry.mText);
+            mMessage.setTag(null);
+
+            // NEWTUBE(cn): long-press a comment to read it in Chinese, long-press again to go
+            // back to the original. Cached, so repeating it costs nothing.
+            mMessage.setOnLongClickListener(v -> {
+                Object tag = mMessage.getTag();
+                if (tag instanceof String) {
+                    mMessage.setText((String) tag);
+                    mMessage.setTag(null);
+                    return true;
+                }
+                CharSequence current = mMessage.getText();
+                if (current == null || current.length() == 0) {
+                    return false;
+                }
+                final String original = current.toString();
+                SubtitleTranslate.instance(v.getContext()).translateOne("en", original, translated -> {
+                    if (translated != null && translated.length() > 0) {
+                        mMessage.setTag(original);
+                        mMessage.setText(translated + "\n" + original);
+                    }
+                });
+                return true;
+            });
             mMessage.setVisibility(TextUtils.isEmpty(entry.mText) ? View.GONE : View.VISIBLE);
             mMessage.setExpanded(mIsParent || entry.expanded, false);
 
