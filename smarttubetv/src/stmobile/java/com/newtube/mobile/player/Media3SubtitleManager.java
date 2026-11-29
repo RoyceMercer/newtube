@@ -21,6 +21,7 @@ import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SubtitleStyle;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
+import com.newtube.mobile.translate.SubtitleTranslate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,14 +36,46 @@ public class Media3SubtitleManager implements Player.Listener, OnDataChange {
     private final SubtitleView mSubtitleView;
     private final Context mContext;
     private final PlayerData mPlayerData;
+    private final SubtitleTranslate mTranslate;
     private CharSequence mSubsBuffer;
+    /** The aligned cues currently on screen, so a late translation can repaint them. */
+    private List<Cue> mLastCues;
 
     public Media3SubtitleManager(SubtitleView subtitleView) {
         mContext = subtitleView.getContext();
         mSubtitleView = subtitleView;
         mPlayerData = PlayerData.instance(mContext);
         mPlayerData.setOnChange(this);
+        mTranslate = SubtitleTranslate.instance(mContext);
+        mTranslate.setListener(this::rerender);
         configureSubtitleView();
+    }
+
+    /**
+     * NEWTUBE(translate): tells the translator which language the selected subtitle track is
+     * in. Called by the activity whenever the caption track (or the video) changes.
+     */
+    public void setSource(String videoKey, String langCode) {
+        if (mTranslate == null) {
+            return;
+        }
+        try {
+            mTranslate.setSource(videoKey, langCode);
+        } catch (Throwable e) {
+            android.util.Log.w("SubtitleTranslate", "setSource failed", e);
+        }
+    }
+
+    /** Repaints the cues on screen once a queued translation lands. */
+    private void rerender() {
+        if (mSubtitleView == null || mLastCues == null) {
+            return;
+        }
+        try {
+            mSubtitleView.setCues(mTranslate.rewrite(mLastCues));
+        } catch (Throwable e) {
+            android.util.Log.w("SubtitleTranslate", "rerender failed", e);
+        }
     }
 
     @Override
@@ -53,7 +86,11 @@ public class Media3SubtitleManager implements Player.Listener, OnDataChange {
     @Override
     public void onCues(CueGroup cueGroup) {
         if (mSubtitleView != null) {
-            mSubtitleView.setCues(forceCenterAlignment(cueGroup.cues));
+            List<Cue> aligned = forceCenterAlignment(cueGroup.cues);
+            mLastCues = aligned;
+            // NEWTUBE(translate): cached lines come back translated inline; the rest are
+            // queued and repainted through rerender() without touching this thread.
+            mSubtitleView.setCues(mTranslate.rewrite(aligned));
         }
     }
 

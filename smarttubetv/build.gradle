@@ -449,6 +449,10 @@ dependencies {
     // client, which needs okhttp on this module's own compile classpath (sharedutils declares it
     // as `implementation`, so it isn't exposed transitively). Same version-pinned coordinate the
     // :common module already declares for WebProxyDialog; the root build forces okhttpVersion.
+    // NEWTUBE(translate): Google ML Kit on-device translation. It is the fallback engine for
+    // subtitle translation (the heavier NLLB engine, when present, is used first). The model
+    // packs (~30MB per language pair) are downloaded at first use, not shipped in the APK.
+    implementation 'com.google.mlkit:translate:17.0.3'
     implementation 'com.squareup.okhttp3:okhttp:' + okhttpVersion
 
     // debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'

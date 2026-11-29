@@ -113,6 +113,7 @@ import com.newtube.mobile.player.Media3DebugInfoManager;
 import com.newtube.mobile.player.Media3PlayerController;
 import com.newtube.mobile.player.Media3PlayerInitializer;
 import com.newtube.mobile.player.Media3SubtitleManager;
+import com.newtube.mobile.translate.SubtitleTranslate;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -7455,6 +7456,17 @@ public class MobilePlaybackActivity extends MobileActivity
 
         setButtonState(R.id.lb_control_closed_captioning, on ? BUTTON_ON : BUTTON_OFF);
 
+        // NEWTUBE(translate): every caption change retargets the translator, so turning
+        // subtitles off (or switching to another language) stops the queue from translating.
+        if (mSubtitleManager != null) {
+            Video video = getVideo();
+            mSubtitleManager.setSource(video != null ? video.videoId : null,
+                    on ? format.getLanguage() : null);
+        }
+        if (on) {
+            SubtitleTranslate.instance(this).warmUp();
+        }
+
         com.google.android.material.snackbar.Snackbar.make(
                         findViewById(android.R.id.content),
                         on ? getString(R.string.mobile_captions_on_toast, captionLabel(format))
@@ -7476,6 +7488,43 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         }
         tracks.addAll(0, top);
+    }
+
+    /**
+     * NEWTUBE(translate): the track the "Chinese" entry translates from - an already selected
+     * foreign track wins (the user picked it deliberately), then English, then any non-Chinese
+     * track. Null when the video only ships Chinese, in which case there is nothing to do.
+     */
+    private FormatItem pickTranslateSourceTrack(List<FormatItem> tracks) {
+        if (tracks == null || tracks.isEmpty()) {
+            return null;
+        }
+        FormatItem selectedForeign = null;
+        FormatItem english = null;
+        FormatItem anyForeign = null;
+        for (FormatItem item : tracks) {
+            String language = item.getLanguage();
+            if (language == null) {
+                continue;
+            }
+            String lower = language.toLowerCase();
+            if (lower.startsWith("zh")) {
+                continue;
+            }
+            if (lower.startsWith("en") && english == null) {
+                english = item;
+            }
+            if (item.isSelected() && selectedForeign == null) {
+                selectedForeign = item;
+            }
+            if (anyForeign == null) {
+                anyForeign = item;
+            }
+        }
+        if (selectedForeign != null) {
+            return selectedForeign;
+        }
+        return english != null ? english : anyForeign;
     }
 
     private void showCaptionsSheet() {
@@ -7513,6 +7562,22 @@ public class MobilePlaybackActivity extends MobileActivity
             dialog.dismiss();
         });
         tracks.addAll(autoTracks);
+
+        // NEWTUBE(translate): one flat entry, same style as the rest of the sheet - it picks
+        // the best foreign track for this video, switches translation on and starts warming
+        // the model. Re-tapping refreshes after a track change.
+        final SubtitleTranslate translator = SubtitleTranslate.instance(this);
+        addQualityRow(trackList, "简体中文", translator.isActive(),
+                () -> {
+                    translator.setEnabled(true);
+                    FormatItem target = pickTranslateSourceTrack(tracks);
+                    if (target != null) {
+                        applyCaptionFormat(target);
+                        translator.warmUp();
+                    }
+                    dialog.dismiss();
+                });
+
         for (FormatItem item : tracks) {
             addQualityRow(trackList, captionLabel(item), item.isSelected(), () -> {
                 applyCaptionFormat(item);

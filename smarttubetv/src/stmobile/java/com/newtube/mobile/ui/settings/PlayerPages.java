@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.settings;
 
+import com.newtube.mobile.translate.SubtitleTranslate;
+
 import android.content.Context;
 import android.content.Intent;
 import android.provider.Settings;
@@ -424,6 +426,24 @@ final class PlayerPages {
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_per_channel),
                 context.getString(R.string.mobile_settings_caption_per_channel_summary),
                 playerData::isSubtitlesPerChannelEnabled, playerData::setSubtitlesPerChannelEnabled));
+
+        // NEWTUBE(translate): on-device subtitle translation. The engine is a seam
+        // (TranslationEngine) - ML Kit today, NLLB in its own process later - so these rows
+        // never need to change when the model does.
+        final SubtitleTranslate translate = SubtitleTranslate.instance(context);
+        rows.add(SettingsRow.toggle("翻译字幕为简体中文",
+                "自动把外语字幕翻成简体中文，译文缓存在本机，重看不再消耗算力",
+                translate::isEnabled, translate::setEnabled));
+        rows.add(SettingsRow.toggle("中英双语字幕",
+                "译文上方显示原文，适合对照学习",
+                translate::isBilingual, translate::setBilingual));
+        rows.add(SettingsRow.action("清除翻译缓存", "删除已缓存的译文（" + translate.cacheSize() + " 条）",
+                page -> {
+                    translate.clearCache();
+                    android.widget.Toast.makeText(context, "翻译缓存已清除", android.widget.Toast.LENGTH_SHORT).show();
+                }));
+        rows.add(SettingsRow.note("当前引擎：" + translate.engineName()
+                + "。首次使用需要下载约 30MB 语言包，建议在 Wi-Fi 下开启。翻译失败会自动关闭，不影响播放。"));
 
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_caption_system),
                 context.getString(R.string.mobile_settings_caption_system_summary),
